@@ -3,8 +3,13 @@
 import { useState, useMemo } from 'react'
 
 const TANK_CAPACITY_GALLONS = 13.47
-const TOTAL_AUTONOMY = 970
+const AUTONOMY_BY_CYCLE = {
+  NEDC: 970,
+  WLTP: 900,
+} as const
 const FUEL_EFFICIENCY = 72.75
+
+type TestCycle = keyof typeof AUTONOMY_BY_CYCLE
 
 interface CalculatorState {
   priceRegular: string
@@ -23,7 +28,20 @@ interface ScenarioResult {
   savingsPercent: number
 }
 
+type CalculationResult =
+  | { fullTank: true }
+  | {
+      fullTank: false
+      kmMissing: number
+      gallonsNeeded: number
+      scenario100: ScenarioResult
+      scenario60_40: ScenarioResult
+      scenario50_50: ScenarioResult
+    }
+
 export default function GasCalculator() {
+  const [testCycle, setTestCycle] = useState<TestCycle>('NEDC')
+  const totalAutonomy = AUTONOMY_BY_CYCLE[testCycle]
   const [inputs, setInputs] = useState<CalculatorState>({
     priceRegular: '',
     priceExtra: '',
@@ -88,8 +106,8 @@ export default function GasCalculator() {
       newErrors.currentAutonomy = 'Autonomía no puede ser menor a 0 km'
     }
 
-    if (!isNaN(autonomy) && autonomy > TOTAL_AUTONOMY) {
-      newErrors.currentAutonomy = `Autonomía no puede ser mayor a ${TOTAL_AUTONOMY} km`
+    if (!isNaN(autonomy) && autonomy > totalAutonomy) {
+      newErrors.currentAutonomy = `Autonomía no puede ser mayor a ${totalAutonomy} km`
     }
 
     return {
@@ -98,7 +116,7 @@ export default function GasCalculator() {
     }
   }
 
-  const calculations = useMemo(() => {
+  const calculations = useMemo<CalculationResult | null>(() => {
     const validation = validateInputs()
     setErrors(validation.errors)
 
@@ -110,11 +128,11 @@ export default function GasCalculator() {
     const priceReg = parseFloat(unformatMoneyInput(inputs.priceRegular))
     const priceEx = parseFloat(unformatMoneyInput(inputs.priceExtra))
 
-    if (autonomy === TOTAL_AUTONOMY) {
+    if (autonomy === totalAutonomy) {
       return { fullTank: true }
     }
 
-    const kmMissing = TOTAL_AUTONOMY - autonomy
+    const kmMissing = totalAutonomy - autonomy
     const gallonsNeeded = kmMissing / FUEL_EFFICIENCY
 
     const scenario100: ScenarioResult = {
@@ -166,7 +184,7 @@ export default function GasCalculator() {
       scenario60_40,
       scenario50_50,
     }
-  }, [inputs])
+  }, [inputs, testCycle])
 
   const handleInputChange = (field: keyof CalculatorState, value: string) => {
     // Format price inputs with thousand separators
@@ -209,8 +227,8 @@ export default function GasCalculator() {
               <p className="font-semibold text-foreground">{TANK_CAPACITY_GALLONS} gal</p>
             </div>
             <div>
-              <p className="text-sm text-muted-foreground">Autonomía Total</p>
-              <p className="font-semibold text-foreground">{TOTAL_AUTONOMY} km</p>
+              <p className="text-sm text-muted-foreground">Autonomía Gasolina ({testCycle})</p>
+              <p className="font-semibold text-foreground">{totalAutonomy} km</p>
             </div>
             <div>
               <p className="text-sm text-muted-foreground">Rendimiento</p>
@@ -224,7 +242,21 @@ export default function GasCalculator() {
           <h2 className="text-lg font-semibold text-foreground mb-6">
             Datos de Entrada
           </h2>
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+            <div>
+              <label htmlFor="test-cycle" className="block text-sm font-medium text-foreground mb-2">
+                Ciclo de prueba
+              </label>
+              <select
+                id="test-cycle"
+                value={testCycle}
+                onChange={(event) => setTestCycle(event.target.value as TestCycle)}
+                className="w-full px-3 py-2 bg-input border border-border rounded-lg text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <option value="NEDC">NEDC · 970 km</option>
+                <option value="WLTP">WLTP · 900 km</option>
+              </select>
+            </div>
             <div>
               <label className="block text-sm font-medium text-foreground mb-2">
                 Precio Gasolina Corriente
