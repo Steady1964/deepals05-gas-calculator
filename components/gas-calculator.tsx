@@ -7,8 +7,6 @@ const AUTONOMY_BY_CYCLE = {
   NEDC: 970,
   WLTP: 900,
 } as const
-const FUEL_EFFICIENCY = 72.75
-
 type TestCycle = keyof typeof AUTONOMY_BY_CYCLE
 
 interface CalculatorState {
@@ -42,6 +40,7 @@ type CalculationResult =
 export default function GasCalculator() {
   const [testCycle, setTestCycle] = useState<TestCycle>('NEDC')
   const totalAutonomy = AUTONOMY_BY_CYCLE[testCycle]
+  const fuelEfficiency = totalAutonomy / TANK_CAPACITY_GALLONS
   const [inputs, setInputs] = useState<CalculatorState>({
     priceRegular: '',
     priceExtra: '',
@@ -133,7 +132,7 @@ export default function GasCalculator() {
     }
 
     const kmMissing = totalAutonomy - autonomy
-    const gallonsNeeded = kmMissing / FUEL_EFFICIENCY
+    const gallonsNeeded = kmMissing / fuelEfficiency
 
     const scenario100: ScenarioResult = {
       totalGallons: gallonsNeeded,
@@ -232,7 +231,7 @@ export default function GasCalculator() {
             </div>
             <div>
               <p className="text-sm text-muted-foreground">Rendimiento</p>
-              <p className="font-semibold text-foreground">{FUEL_EFFICIENCY} km/gal</p>
+              <p className="font-semibold text-foreground">{fuelEfficiency.toFixed(2)} km/gal</p>
             </div>
           </div>
         </div>
